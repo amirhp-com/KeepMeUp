@@ -20,9 +20,13 @@ final class ArrowModel: ObservableObject {
 }
 
 struct BubbleShape: Shape {
+    static let arrowInset: CGFloat = 11
+
     var arrowOffset: CGFloat
-    var arrowWidth: CGFloat = 24
-    var arrowHeight: CGFloat = 10
+    var arrowWidth: CGFloat = 36
+    var arrowHeight: CGFloat = BubbleShape.arrowInset
+    var shoulderRadius: CGFloat = 9
+    var tipRadius: CGFloat = 5.5
     var radius: CGFloat = 16
 
     func path(in rect: CGRect) -> Path {
@@ -30,9 +34,11 @@ struct BubbleShape: Shape {
         let tipX = min(max(rect.midX + arrowOffset, body.minX + radius + arrowWidth / 2), body.maxX - radius - arrowWidth / 2)
         var path = Path()
         path.move(to: CGPoint(x: body.minX + radius, y: body.minY))
-        path.addLine(to: CGPoint(x: tipX - arrowWidth / 2, y: body.minY))
-        path.addQuadCurve(to: CGPoint(x: tipX, y: rect.minY), control: CGPoint(x: tipX - arrowWidth / 6, y: body.minY))
-        path.addQuadCurve(to: CGPoint(x: tipX + arrowWidth / 2, y: body.minY), control: CGPoint(x: tipX + arrowWidth / 6, y: body.minY))
+        let apex = CGPoint(x: tipX, y: rect.minY - tipRadius * (2.0.squareRoot() - 1))
+        let slope = body.minY - apex.y
+        path.addArc(tangent1End: CGPoint(x: tipX - slope, y: body.minY), tangent2End: apex, radius: shoulderRadius)
+        path.addArc(tangent1End: apex, tangent2End: CGPoint(x: tipX + slope, y: body.minY), radius: tipRadius)
+        path.addArc(tangent1End: CGPoint(x: tipX + slope, y: body.minY), tangent2End: CGPoint(x: body.maxX - radius, y: body.minY), radius: shoulderRadius)
         path.addLine(to: CGPoint(x: body.maxX - radius, y: body.minY))
         path.addArc(center: CGPoint(x: body.maxX - radius, y: body.minY + radius), radius: radius, startAngle: .degrees(-90), endAngle: .degrees(0), clockwise: false)
         path.addLine(to: CGPoint(x: body.maxX, y: body.maxY - radius))
@@ -52,7 +58,7 @@ struct MenuBubble: View {
     var body: some View {
         let shape = BubbleShape(arrowOffset: arrow.offset)
         MenuView()
-            .padding(.top, 10)
+            .padding(.top, BubbleShape.arrowInset)
             .background(VisualEffect().clipShape(shape))
             .overlay(shape.stroke(Color.primary.opacity(0.12), lineWidth: 0.5))
             .padding(.horizontal, 12)
@@ -133,7 +139,7 @@ final class StatusItem: NSObject, NSWindowDelegate {
             x = min(max(x, frame.minX + 4 - shadowInset), frame.maxX - size.width - 4 + shadowInset)
         }
         arrow.offset = anchor.midX - (x + size.width / 2)
-        panel.setFrame(NSRect(x: x, y: anchor.minY - size.height - 2, width: size.width, height: size.height), display: true)
+        panel.setFrame(NSRect(x: x, y: anchor.minY - size.height + 1, width: size.width, height: size.height), display: true)
         panel.alphaValue = 0
         panel.makeKeyAndOrderFront(nil)
         NSAnimationContext.runAnimationGroup { context in
