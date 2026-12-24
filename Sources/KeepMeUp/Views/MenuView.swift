@@ -228,6 +228,10 @@ struct MenuView: View {
             if prefs.lidAwakeOnPower {
                 Divider().padding(.horizontal, 10)
                 lidBatteryRow
+                if prefs.lidOnBattery {
+                    Divider().padding(.horizontal, 10)
+                    LidAppsView()
+                }
             }
         }
         .glassCard()
@@ -250,17 +254,6 @@ struct MenuView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            if prefs.lidOnBattery {
-                Button("Apps…") {
-                    StatusItem.shared.close()
-                    SettingsRouter.shared.tab = .general
-                    SettingsWindow.show()
-                }
-                .buttonStyle(.plain)
-                .font(.caption)
-                .foregroundStyle(Color.accentColor)
-                .help("Choose which apps keep running on battery with the lid closed")
-            }
             Button {
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { lid.setOnBattery(!prefs.lidOnBattery) }
             } label: {

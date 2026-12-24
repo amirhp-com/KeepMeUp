@@ -2,20 +2,53 @@ import AppKit
 import Darwin
 
 final class AppUsage: ObservableObject {
+    struct Entry: Identifiable {
+        let id: String
+        let name: String
+        let icon: NSImage?
+    }
+
+    static let shared = AppUsage()
     static let heavyPercent = 5.0
 
+    @Published private(set) var entries: [Entry] = []
     @Published private(set) var percent: [String: Double] = [:]
 
     private var samples: [(time: UInt64, cpu: [pid_t: UInt64])] = []
     private let maxSamples = 10
+    private var timer: Timer?
+    private var keptAtStart: Set<String> = []
 
-    func reset() {
+    func start() {
+        stop()
         samples = []
         percent = [:]
+        keptAtStart = Set(Preferences.shared.lidKeepApps)
+        sample()
+        timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.sample() }
+    }
+
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+    }
+
+    private func updateEntries(_ apps: [NSRunningApplication]) {
+        var found: [String: Entry] = [:]
+        for app in apps {
+            guard let id = app.bundleIdentifier, found[id] == nil else { continue }
+            found[id] = Entry(id: id, name: app.localizedName ?? id, icon: app.icon)
+        }
+        entries = found.values.sorted { first, second in
+            let firstKept = keptAtStart.contains(first.id), secondKept = keptAtStart.contains(second.id)
+            if firstKept != secondKept { return !firstKept }
+            return first.name.localizedCaseInsensitiveCompare(second.name) == .orderedAscending
+        }
     }
 
     func sample() {
         let apps = AppPauser.pausableApps()
+        updateEntries(apps)
         let groups = AppPauser.processesByApp(apps)
         var cpu: [pid_t: UInt64] = [:]
         for pid in groups.values.joined() { cpu[pid] = Self.cpuTime(of: pid) }

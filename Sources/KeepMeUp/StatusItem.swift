@@ -49,6 +49,7 @@ final class StatusItem: NSObject, NSPopoverDelegate {
     func show() {
         guard !isShown, let button = item?.button else { return }
         LaunchTip.close()
+        AppUsage.shared.start()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
         monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
@@ -66,6 +67,7 @@ final class StatusItem: NSObject, NSPopoverDelegate {
     }
 
     func popoverDidClose(_ notification: Notification) {
+        AppUsage.shared.stop()
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
     }

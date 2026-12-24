@@ -1,7 +1,5 @@
-import Combine
 import ServiceManagement
 import SwiftUI
-import UniformTypeIdentifiers
 
 enum SettingsWindow {
     private static var window: NSWindow?
@@ -209,14 +207,10 @@ struct GeneralSettingsView: View {
             } header: {
                 Text("Closed lid")
             } footer: {
-                Text("While this is active the Mac doesn't sleep at all, so the terminal, downloads and anything else keep running after you close the lid. On battery it sleeps as usual, unless you turn on Also on battery. Then it runs until the battery drops to \(LidManager.batteryFloor)%. A closed Mac that's running gets warm, so don't leave it in a bag. Setup asks for your password once.")
+                Text("While this is active the Mac doesn't sleep at all, so the terminal, downloads and anything else keep running after you close the lid. On battery it sleeps as usual, unless you turn on Also on battery. Then it runs until the battery drops to \(LidManager.batteryFloor)%. A closed Mac that's running gets warm, so don't leave it in a bag. Choose which apps to pause in the menu, under Also on battery. Setup asks for your password once.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if prefs.lidAwakeOnPower && prefs.lidOnBattery {
-                LidAppsSection()
             }
 
             Section {
@@ -235,128 +229,6 @@ struct GeneralSettingsView: View {
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .tabBarClearance()
-    }
-}
-
-struct LidAppsSection: View {
-    private struct Entry: Identifiable {
-        let id: String
-        let name: String
-        let icon: NSImage?
-    }
-
-    @ObservedObject private var prefs = Preferences.shared
-    @StateObject private var usage = AppUsage()
-    @State private var entries: [Entry] = []
-    private let ticker = Timer.publish(every: 3, on: .main, in: .common).autoconnect()
-
-    private var suggested: [Entry] {
-        entries
-            .filter { entry in
-                usage.isHeavy(entry.id)
-                    && !AppPauser.defaultKeepApps.contains(entry.id)
-                    && (!prefs.lidPauseApps || prefs.lidKeepApps.contains(entry.id))
-            }
-            .sorted { (usage.percent[$0.id] ?? 0) > (usage.percent[$1.id] ?? 0) }
-    }
-
-    private func pauseSuggested() {
-        let ids = Set(suggested.map(\.id))
-        if !prefs.lidPauseApps {
-            let others = entries.map(\.id).filter { !prefs.lidKeepApps.contains($0) }
-            prefs.lidKeepApps += others
-        }
-        prefs.lidKeepApps.removeAll { ids.contains($0) }
-        prefs.lidPauseApps = true
-    }
-
-    private var suggestion: some View {
-        HStack(alignment: .center, spacing: 10) {
-            Image(systemName: "bolt.batteryblock.fill")
-                .foregroundStyle(.orange)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Using a lot of battery now")
-                Text(suggested.map { "\($0.name) (\(Int((usage.percent[$0.id] ?? 0).rounded()))% CPU)" }.joined(separator: ", "))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer()
-            Button(suggested.count == 1 ? "Pause It" : "Pause These", action: pauseSuggested)
-                .help("Pause only when the lid is closed on battery. Your other open apps keep the setting they have now.")
-        }
-    }
-
-    var body: some View {
-        Section {
-            if !suggested.isEmpty { suggestion }
-            Toggle("Pause other apps to save battery", isOn: $prefs.lidPauseApps)
-            if prefs.lidPauseApps {
-                ForEach(entries) { entry in
-                    Toggle(isOn: Binding(
-                        get: { prefs.lidKeepApps.contains(entry.id) },
-                        set: { keep in
-                            prefs.lidKeepApps.removeAll { $0 == entry.id }
-                            if keep { prefs.lidKeepApps.append(entry.id) }
-                        }
-                    )) {
-                        HStack(spacing: 8) {
-                            if let icon = entry.icon {
-                                Image(nsImage: icon).resizable().frame(width: 20, height: 20)
-                            }
-                            Text(entry.name)
-                            if usage.isHeavy(entry.id) {
-                                Text("\(Int((usage.percent[entry.id] ?? 0).rounded()))% CPU")
-                                    .font(.caption)
-                                    .foregroundStyle(.orange)
-                            }
-                        }
-                    }
-                }
-                Button("Add App…", action: addApp)
-            }
-        } header: {
-            Text("Apps with the lid closed on battery")
-        } footer: {
-            Text("Apps that are on keep running. The others are paused 3 seconds after you close the lid and continue when you open it, plug in the charger or connect a display. Paused apps can't download, play or stay connected. Keep your VPN app on if you need it. Menu bar and system apps are never paused. Suggestions are based on CPU use while this window is open.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .onAppear {
-            reload()
-            usage.reset()
-            usage.sample()
-        }
-        .onReceive(ticker) { _ in usage.sample() }
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in reload() }
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in reload() }
-    }
-
-    private func reload() {
-        var found: [String: Entry] = [:]
-        for app in AppPauser.pausableApps() {
-            guard let id = app.bundleIdentifier else { continue }
-            found[id] = Entry(id: id, name: app.localizedName ?? id, icon: app.icon)
-        }
-        for id in prefs.lidKeepApps where found[id] == nil {
-            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { continue }
-            found[id] = Entry(id: id, name: FileManager.default.displayName(atPath: url.path), icon: NSWorkspace.shared.icon(forFile: url.path))
-        }
-        entries = found.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-    }
-
-    private func addApp() {
-        let panel = NSOpenPanel()
-        panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.allowedContentTypes = [.application]
-        panel.allowsMultipleSelection = true
-        panel.prompt = "Keep Running"
-        guard panel.runModal() == .OK else { return }
-        for id in panel.urls.compactMap({ Bundle(url: $0)?.bundleIdentifier }) where !prefs.lidKeepApps.contains(id) {
-            prefs.lidKeepApps.append(id)
-        }
-        reload()
     }
 }
 
