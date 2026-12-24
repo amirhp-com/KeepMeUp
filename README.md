@@ -21,6 +21,12 @@
   <a href="https://amirhp-com.github.io/KeepMeUp/"><b>Website</b></a> · <a href="https://github.com/amirhp-com/KeepMeUp/releases/latest/download/KeepMeUp.zip"><b>Download</b></a>
 </p>
 
+<p align="center">
+  <img src="assets/screenshots/menu.png" width="330" alt="The KeepMeUp menu: keep-awake switch, timers, the closed-lid options and the list of apps that pause on battery">
+  &nbsp;&nbsp;
+  <img src="assets/screenshots/settings-general.png" width="430" alt="KeepMeUp Settings, General tab">
+</p>
+
 ---
 
 ## Features
