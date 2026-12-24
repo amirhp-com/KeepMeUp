@@ -11,6 +11,7 @@ enum Changelog {
         ChangelogEntry(version: "1.7.0", items: [
             "Keep running with the lid closed on battery too, until it drops to 20%.",
             "Choose which apps keep running on battery with the lid closed, and pause the rest.",
+            "With an external monitor, apps pause only when the monitor is off or unused.",
             "The menu lists the apps that will pause and suggests which apps to pause, based on how much CPU they use.",
             "The menu says whether the closed-lid option works on charger or battery.",
             "The menu is a standard macOS popover, with its arrow and icon highlight.",
