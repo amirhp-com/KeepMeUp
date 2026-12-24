@@ -223,6 +223,57 @@ struct MenuView: View {
     }
 
     private var lidToggle: some View {
+        VStack(spacing: 0) {
+            lidMainRow
+            if prefs.lidAwakeOnPower {
+                Divider().padding(.horizontal, 10)
+                lidBatteryRow
+            }
+        }
+        .glassCard()
+    }
+
+    private var lidBatteryRow: some View {
+        HStack(spacing: 10) {
+            Button {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { lid.setOnBattery(!prefs.lidOnBattery) }
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "battery.75percent")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(prefs.lidOnBattery ? Color.accentColor : Color.secondary)
+                        .frame(width: 28)
+                    Text("Also on battery")
+                        .font(.system(size: 12, weight: .medium))
+                    Spacer()
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if prefs.lidOnBattery {
+                Button("Apps…") {
+                    StatusItem.shared.close()
+                    SettingsRouter.shared.tab = .general
+                    SettingsWindow.show()
+                }
+                .buttonStyle(.plain)
+                .font(.caption)
+                .foregroundStyle(Color.accentColor)
+                .help("Choose which apps keep running on battery with the lid closed")
+            }
+            Button {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { lid.setOnBattery(!prefs.lidOnBattery) }
+            } label: {
+                SwitchKnob(isOn: prefs.lidOnBattery, width: 32, height: 18)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Also on battery")
+        }
+        .padding(10)
+        .help("Keeps the Mac running with the lid closed without the charger. Below \(LidManager.batteryFloor)% it goes to sleep.")
+    }
+
+    private var lidMainRow: some View {
         Button {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { lid.setEnabled(!prefs.lidAwakeOnPower) }
         } label: {
@@ -247,13 +298,18 @@ struct MenuView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .glassCard()
-        .help("When the charger is connected, the Mac won't sleep when you close the lid, so the terminal, downloads and everything else keep running. On battery it sleeps as usual.")
+        .help("The Mac won't sleep when you close the lid, so the terminal, downloads and everything else keep running. This works while the charger is connected, and on battery only if you turn on Also on battery.")
     }
 
     private var lidSubtitle: String {
-        if !prefs.lidAwakeOnPower { return "Off · closing the lid puts the Mac to sleep" }
-        return lid.sleepDisabled ? "On · you can close the lid, apps keep running" : "Starts when you plug in the charger"
+        if !prefs.lidAwakeOnPower {
+            return prefs.lidOnBattery ? "Off · works on charger and battery" : "Off · works only while charging"
+        }
+        if prefs.lidOnBattery {
+            if lid.batteryLow { return "Battery low · closing the lid puts the Mac to sleep" }
+            return lid.sleepDisabled ? "On · charger and battery, sleeps at \(LidManager.batteryFloor)%" : "Not active · turn it off and on again"
+        }
+        return lid.sleepDisabled ? "On while charging · sleeps on battery" : "On battery now · starts when you plug in"
     }
 
     private var footer: some View {

@@ -1,5 +1,6 @@
 import ServiceManagement
 import SwiftUI
+import UniformTypeIdentifiers
 
 enum SettingsWindow {
     private static var window: NSWindow?
@@ -182,12 +183,18 @@ struct GeneralSettingsView: View {
             }
 
             Section {
-                Toggle("Keep running with the lid closed (while charging)", isOn: Binding(
+                Toggle("Keep running with the lid closed while charging", isOn: Binding(
                     get: { prefs.lidAwakeOnPower },
                     set: { lid.setEnabled($0) }
                 ))
                 if prefs.lidAwakeOnPower {
-                    Label(lid.sleepDisabled ? "On now: you can close the lid and apps keep running" : "Starts when you plug in the charger",
+                    Toggle("Also on battery", isOn: Binding(
+                        get: { prefs.lidOnBattery },
+                        set: { lid.setOnBattery($0) }
+                    ))
+                    Label(lid.sleepDisabled ? "On now: you can close the lid and apps keep running"
+                          : lid.batteryLow && prefs.lidOnBattery ? "Battery low: the Mac sleeps when you close the lid"
+                          : "Starts when you plug in the charger",
                           systemImage: lid.sleepDisabled ? "checkmark.circle.fill" : "powerplug")
                         .font(.caption)
                         .foregroundStyle(lid.sleepDisabled ? Color.green : Color.secondary)
@@ -201,10 +208,14 @@ struct GeneralSettingsView: View {
             } header: {
                 Text("Closed lid")
             } footer: {
-                Text("When the charger is connected, the Mac doesn't sleep at all, so the terminal, downloads and anything else keep running after you close the lid. On battery, it sleeps as usual. Setup asks for your password once.")
+                Text("While this is active the Mac doesn't sleep at all, so the terminal, downloads and anything else keep running after you close the lid. On battery it sleeps as usual, unless you turn on Also on battery. Then it runs until the battery drops to \(LidManager.batteryFloor)%. A closed Mac that's running gets warm, so don't leave it in a bag. Setup asks for your password once.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if prefs.lidAwakeOnPower && prefs.lidOnBattery {
+                LidAppsSection()
             }
 
             Section {
@@ -223,6 +234,78 @@ struct GeneralSettingsView: View {
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .tabBarClearance()
+    }
+}
+
+struct LidAppsSection: View {
+    private struct Entry: Identifiable {
+        let id: String
+        let name: String
+        let icon: NSImage?
+    }
+
+    @ObservedObject private var prefs = Preferences.shared
+    @State private var entries: [Entry] = []
+
+    var body: some View {
+        Section {
+            Toggle("Pause other apps to save battery", isOn: $prefs.lidPauseApps)
+            if prefs.lidPauseApps {
+                ForEach(entries) { entry in
+                    Toggle(isOn: Binding(
+                        get: { prefs.lidKeepApps.contains(entry.id) },
+                        set: { keep in
+                            prefs.lidKeepApps.removeAll { $0 == entry.id }
+                            if keep { prefs.lidKeepApps.append(entry.id) }
+                        }
+                    )) {
+                        HStack(spacing: 8) {
+                            if let icon = entry.icon {
+                                Image(nsImage: icon).resizable().frame(width: 20, height: 20)
+                            }
+                            Text(entry.name)
+                        }
+                    }
+                }
+                Button("Add App…", action: addApp)
+            }
+        } header: {
+            Text("Apps with the lid closed on battery")
+        } footer: {
+            Text("Apps that are on keep running. The others are paused 3 seconds after you close the lid and continue when you open it, plug in the charger or connect a display. Paused apps can't download, play or stay connected. Keep your VPN app on if you need it. Menu bar and system apps are never paused.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .onAppear(perform: reload)
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in reload() }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in reload() }
+    }
+
+    private func reload() {
+        var found: [String: Entry] = [:]
+        for app in AppPauser.pausableApps() {
+            guard let id = app.bundleIdentifier else { continue }
+            found[id] = Entry(id: id, name: app.localizedName ?? id, icon: app.icon)
+        }
+        for id in prefs.lidKeepApps where found[id] == nil {
+            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { continue }
+            found[id] = Entry(id: id, name: FileManager.default.displayName(atPath: url.path), icon: NSWorkspace.shared.icon(forFile: url.path))
+        }
+        entries = found.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    private func addApp() {
+        let panel = NSOpenPanel()
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowedContentTypes = [.application]
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Keep Running"
+        guard panel.runModal() == .OK else { return }
+        for id in panel.urls.compactMap({ Bundle(url: $0)?.bundleIdentifier }) where !prefs.lidKeepApps.contains(id) {
+            prefs.lidKeepApps.append(id)
+        }
+        reload()
     }
 }
 

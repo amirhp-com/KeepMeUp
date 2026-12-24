@@ -90,6 +90,18 @@ final class Preferences: ObservableObject {
         didSet { defaults.set(lidAwakeOnPower, forKey: "lidAwakeOnPower") }
     }
 
+    @Published var lidOnBattery: Bool {
+        didSet { defaults.set(lidOnBattery, forKey: "lidOnBattery") }
+    }
+
+    @Published var lidPauseApps: Bool {
+        didSet { defaults.set(lidPauseApps, forKey: "lidPauseApps") }
+    }
+
+    @Published var lidKeepApps: [String] {
+        didSet { defaults.set(lidKeepApps, forKey: "lidKeepApps") }
+    }
+
     @Published var claudeFolder: String {
         didSet { defaults.set(claudeFolder, forKey: "claudeFolder") }
     }
@@ -142,6 +154,9 @@ final class Preferences: ObservableObject {
         powerAlerts = defaults.bool(forKey: "powerAlerts")
         onlineAlert = defaults.bool(forKey: "onlineAlert")
         lidAwakeOnPower = defaults.bool(forKey: "lidAwakeOnPower")
+        lidOnBattery = defaults.bool(forKey: "lidOnBattery")
+        lidPauseApps = defaults.bool(forKey: "lidPauseApps")
+        lidKeepApps = defaults.stringArray(forKey: "lidKeepApps") ?? AppPauser.defaultKeepApps
         claudeFolder = defaults.string(forKey: "claudeFolder") ?? "~"
         claudeAccess = defaults.string(forKey: "claudeAccess") ?? ClaudeRemote.Access.ask.rawValue
         if let data = defaults.data(forKey: "allowedChats"),
