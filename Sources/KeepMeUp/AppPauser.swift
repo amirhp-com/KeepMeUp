@@ -77,6 +77,12 @@ final class AppPauser {
     }
 
     private static func processes(of apps: [NSRunningApplication]) -> [pid_t] {
+        let groups = processesByApp(apps)
+        return groups.keys.filter { groups[$0]?.contains($0) == true }.sorted()
+            + groups.flatMap { root, pids in pids.filter { $0 != root } }.sorted()
+    }
+
+    static func processesByApp(_ apps: [NSRunningApplication]) -> [pid_t: [pid_t]] {
         let table = processTable()
         let roots = Set(apps.map(\.processIdentifier))
         let bundles = apps.compactMap { $0.bundleURL?.path }.map { $0 + "/" }
@@ -98,12 +104,12 @@ final class AppPauser {
             return nil
         }
 
-        var result: [pid_t] = []
+        var result: [pid_t: [pid_t]] = [:]
         for (pid, info) in table where !info.stopped {
             let found = owner(of: pid) ?? responsible(for: pid).flatMap { owner(of: $0) }
-            if let found, roots.contains(found) { result.append(pid) }
+            if let found, roots.contains(found) { result[found, default: []].append(pid) }
         }
-        return result.sorted { (roots.contains($0) ? 0 : 1, $0) < (roots.contains($1) ? 0 : 1, $1) }
+        return result
     }
 
     private static func processTable() -> [pid_t: (parent: pid_t, stopped: Bool)] {
