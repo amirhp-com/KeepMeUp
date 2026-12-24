@@ -33,6 +33,7 @@
   - lock the screen
   - sleep, restart or shut down
 - **Lid closed on charger.** Turn it on and, while the charger is connected, your Mac keeps running with the lid closed: terminals, builds, downloads and everything else carry on. It uses the system sleep switch (`pmset disablesleep`), not an app-level assertion, and switches back as soon as you unplug, so the Mac sleeps normally on battery. Setup asks for your password once.
+- **Lid closed on battery (optional).** Turn on **Also on battery** to keep running without the charger until the battery drops to 20%. To save power, KeepMeUp can pause every open app except the ones you choose, such as your terminal. Paused apps continue when you open the lid, plug in or connect a display.
 - **Quick actions.** Display off, screensaver, lock and sleep, one click each from the menu.
 - **Telegram remote control.** From your phone you can keep it awake, set timers, lock, sleep and shut down, take screenshots and camera photos, show the desktop, open and quit apps, control volume and media, adjust brightness, read or set the clipboard, check Wi-Fi and IP, run shell commands, switch between Terminal tabs and type into them, ask Claude Code and get its answer back, and find files and send them to the chat. You choose which commands are allowed.
 - **Alerts and schedules.** Get a Telegram message when the battery runs low, the charger is plugged or unplugged, or the Mac comes online, and repeat actions on a daily schedule (like sleep every weekday at 1 AM).
@@ -159,7 +160,10 @@ Keeping the Mac awake, display off, screensaver, lock and sleep don't need any p
 ## FAQ
 
 **Does it work with the lid closed?**
-Yes, while the charger is connected. Turn on **Keep running with lid closed** in the menu. Telegram, `/tabs`, `/type`, `/read` and `/claude` keep working with the lid shut. Screenshots may come back black while the built-in display is off, so use `/read` to see a tab as text. On battery, macOS sleeps a closed MacBook as usual.
+Yes, while the charger is connected, and on battery too if you turn on **Also on battery**. Turn on **Keep running with lid closed** in the menu. Telegram, `/tabs`, `/type`, `/read` and `/claude` keep working with the lid shut. Screenshots may come back black while the built-in display is off, so use `/read` to see a tab as text. Without **Also on battery**, macOS sleeps a closed MacBook as usual when it's unplugged. A closed Mac that's running gets warm, so don't leave it in a bag.
+
+**What happens to paused apps?**
+In **Settings → General** you choose which apps keep running with the lid closed on battery. The others are frozen in memory, so they use no CPU, but they also can't download, play or stay connected until they continue. If a terminal inside another app (like VS Code) is doing the work, keep that app on. Menu bar and system apps are never paused.
 
 **How does Claude Code from Telegram work?**
 There are two ways. `/claude <prompt>` runs Claude Code in the background with `claude -p` and sends the answer to your chat. In Settings → Commands you choose whether it may only read and answer, edit files, or do anything. To drive a Claude session that's already open in Terminal, send `/tabs`, pick it with `/tab_N`, type with `/type`, answer permission prompts with `/pick 1`, and check on it later with `/read` or `/screen`.
