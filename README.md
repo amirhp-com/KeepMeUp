@@ -162,6 +162,9 @@ Keeping the Mac awake, display off, screensaver, lock and sleep don't need any p
 **Does it work with the lid closed?**
 Yes, while the charger is connected, and on battery too if you turn on **Also on battery**. Turn on **Keep running with lid closed** in the menu. Telegram, `/tabs`, `/type`, `/read` and `/claude` keep working with the lid shut. Screenshots may come back black while the built-in display is off, so use `/read` to see a tab as text. Without **Also on battery**, macOS sleeps a closed MacBook as usual when it's unplugged. A closed Mac that's running gets warm, so don't leave it in a bag.
 
+**What if I use an external monitor with the lid closed?**
+While you're using the monitor, nothing is paused. On battery, apps pause when the monitor turns off or sleeps. Some monitors still look connected to macOS after you switch them off, so apps also pause after 5 minutes without keyboard or mouse input, unless an app is keeping the display on, like a playing video. Move the mouse or press a key and they continue within about 2 seconds. While charging, nothing is ever paused.
+
 **What happens to paused apps?**
 In the menu, under **Also on battery**, you choose which apps keep running with the lid closed on battery. The others are frozen in memory, so they use no CPU, but they also can't download, play or stay connected until they continue. If a terminal inside another app (like VS Code) is doing the work, keep that app on. Menu bar and system apps are never paused. While the menu is open, apps using 5% CPU or more are suggested for pausing.
 

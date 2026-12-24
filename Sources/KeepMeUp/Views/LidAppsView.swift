@@ -75,7 +75,7 @@ struct LidAppsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Paused apps use no CPU, and can't download, play or stay connected. They continue when you open the lid, plug in the charger or connect a display. Menu bar and system apps are never paused.")
+        .help("Paused apps use no CPU, and can't download, play or stay connected. They continue when you open the lid, plug in the charger or use an external display. If that display is off or nobody touches the Mac for 5 minutes, apps pause again, unless a video is playing. Menu bar and system apps are never paused.")
     }
 
     private var suggestion: some View {

@@ -63,40 +63,42 @@ final class LidManager: ObservableObject {
         return IORegistryEntryCreateCFProperty(rootDomain, "AppleClamshellState" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? Bool ?? false
     }
 
-    private static func hasExternalDisplay() -> Bool {
-        var displays = [CGDirectDisplayID](repeating: 0, count: 16)
-        var count: UInt32 = 0
-        guard CGGetOnlineDisplayList(16, &displays, &count) == .success else { return true }
-        return displays.prefix(Int(count)).contains { CGDisplayIsBuiltin($0) == 0 }
-    }
+    private var isClosedAndUnattended: Bool { Self.lidClosed() && !ExternalDisplay.isInUse() }
 
-    private var isClosedAndUnattended: Bool { Self.lidClosed() && !Self.hasExternalDisplay() }
-
-    private func shouldPause() -> Bool {
+    private func canPause() -> Bool {
         let prefs = Preferences.shared
-        return sleepDisabled && !plugged && prefs.lidOnBattery && prefs.lidPauseApps && isClosedAndUnattended
+        return sleepDisabled && !plugged && prefs.lidOnBattery && prefs.lidPauseApps && Self.lidClosed()
     }
 
     func updatePausing() {
-        guard shouldPause() else {
-            pauseWork?.cancel()
-            pauseWork = nil
+        guard canPause() else {
             lidTimer?.invalidate()
             lidTimer = nil
-            AppPauser.shared.resume()
+            keepAppsRunning()
+            return
+        }
+        if lidTimer == nil {
+            lidTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.updatePausing() }
+        }
+        guard !ExternalDisplay.isInUse() else {
+            keepAppsRunning()
             return
         }
         guard pauseWork == nil, !AppPauser.shared.isPausing else { return }
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.pauseWork = nil
-            guard self.shouldPause() else { return }
+            guard self.canPause(), !ExternalDisplay.isInUse() else { return }
             AppPauser.shared.pause(keeping: Set(Preferences.shared.lidKeepApps))
-            self.lidTimer?.invalidate()
-            self.lidTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.updatePausing() }
         }
         pauseWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: work)
+    }
+
+    private func keepAppsRunning() {
+        pauseWork?.cancel()
+        pauseWork = nil
+        AppPauser.shared.resume()
     }
 
     func setOnBattery(_ enabled: Bool) {
